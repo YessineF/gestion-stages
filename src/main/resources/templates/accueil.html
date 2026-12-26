@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gestion des stages</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+</head>
+<body class="container py-3">
+<nav class="mb-4">
+    <a class="me-3" th:href="@{/}">Accueil</a>
+    <a class="me-3" th:href="@{/admin/etudiants}">Étudiants</a>
+    <a class="me-3" th:href="@{/admin/enseignants}">Enseignants</a>
+    <a class="me-3" th:href="@{/admin/entreprises}">Entreprises</a>
+    <a class="me-3" th:href="@{/admin/stages}">Stages</a>
+</nav>
+<h1 class="h3">Gestion des stages</h1>
+<ul>
+    <li><a th:href="@{/admin/stages}">Espace administrateur</a></li>
+    <li><a th:href="@{/etudiant.html}">Espace étudiant</a></li>
+</ul>
+</body>
+</html>
