@@ -73,6 +73,23 @@ public class EspaceEnseignantController {
         return "redirect:" + PAGE_STAGE;
     }
 
+    @PostMapping("/{enseignantId}/stages/{stageId}/reunions/{reunionId}")
+    public String modifierReunion(@PathVariable Long enseignantId, @PathVariable Long stageId,
+            @PathVariable Long reunionId,
+            @RequestParam("date") java.time.LocalDate date, @RequestParam String compteRendu) {
+        verifier(enseignantId, stageId);
+        reunionService.modifier(stageId, reunionId, date, compteRendu);
+        return "redirect:" + PAGE_STAGE;
+    }
+
+    @PostMapping("/{enseignantId}/stages/{stageId}/reunions/{reunionId}/supprimer")
+    public String supprimerReunion(@PathVariable Long enseignantId, @PathVariable Long stageId,
+            @PathVariable Long reunionId) {
+        verifier(enseignantId, stageId);
+        reunionService.supprimer(stageId, reunionId);
+        return "redirect:" + PAGE_STAGE;
+    }
+
     @PostMapping("/{enseignantId}/stages/{stageId}/observations")
     public String observation(@PathVariable Long enseignantId, @PathVariable Long stageId,
             @Valid @ModelAttribute Observation observation, BindingResult result) {
