@@ -9,14 +9,12 @@
 <body class="container py-3">
 <nav class="mb-4">
     <a class="me-3" th:href="@{/}">Accueil</a>
-    <a class="me-3" th:href="@{/admin/etudiants}">Étudiants</a>
-    <a class="me-3" th:href="@{/admin/enseignants}">Enseignants</a>
-    <a class="me-3" th:href="@{/admin/entreprises}">Entreprises</a>
-    <a class="me-3" th:href="@{/admin/stages}">Stages</a>
+    <a th:href="@{/enseignants}">Enseignants encadrants</a>
 </nav>
 <h1 class="h3">Gestion des stages</h1>
 <ul>
     <li><a th:href="@{/admin/stages}">Espace administrateur</a></li>
+    <li><a th:href="@{/enseignants}">Espace enseignant</a></li>
     <li><a th:href="@{/etudiant.html}">Espace étudiant</a></li>
 </ul>
 </body>
