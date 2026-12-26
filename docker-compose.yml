@@ -1,0 +1,31 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: stages
+      MYSQL_USER: stages
+      MYSQL_PASSWORD: stages_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ustages", "-pstages_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/stages
+      SPRING_DATASOURCE_USERNAME: stages
+      SPRING_DATASOURCE_PASSWORD: stages_dev
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
