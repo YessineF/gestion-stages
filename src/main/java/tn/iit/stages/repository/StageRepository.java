@@ -7,7 +7,7 @@ import tn.iit.stages.entity.Stage;
 import tn.iit.stages.entity.StatutStage;
 
 public interface StageRepository extends JpaRepository<Stage, Long> {
-    Optional<Stage> findByEtudiantId(Long etudiantId);
+    List<Stage> findByEtudiantId(Long etudiantId);
     List<Stage> findByEntrepriseId(Long entrepriseId);
     long countByStatut(StatutStage statut);
 }
