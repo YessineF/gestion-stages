@@ -6,6 +6,7 @@ import tn.iit.stages.repository.ReunionRepository;
 import tn.iit.stages.repository.StageRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
 import java.util.List;
 import jakarta.persistence.EntityNotFoundException;
 
@@ -32,7 +33,22 @@ public class ReunionService {
         return reunionRepository.save(reunion);
     }
 
-    public void supprimer(Long id) {
-        reunionRepository.deleteById(id);
+    public void modifier(Long stageId, Long reunionId, LocalDate date, String compteRendu) {
+        if (compteRendu.isBlank()) {
+            throw new IllegalArgumentException("Le compte rendu est obligatoire");
+        }
+        Reunion reunion = trouver(stageId, reunionId);
+        reunion.setDate(date);
+        reunion.setCompteRendu(compteRendu);
+    }
+
+    public void supprimer(Long stageId, Long reunionId) {
+        reunionRepository.delete(trouver(stageId, reunionId));
+    }
+
+    private Reunion trouver(Long stageId, Long reunionId) {
+        return reunionRepository.findById(reunionId)
+                .filter(r -> r.getStage().getId().equals(stageId))
+                .orElseThrow(() -> new EntityNotFoundException("Réunion introuvable : " + reunionId));
     }
 }
