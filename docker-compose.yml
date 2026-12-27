@@ -17,7 +17,7 @@ services:
   app:
     build: .
     ports:
-      - "8080:8080"
+      - "8082:8082"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/stages
       SPRING_DATASOURCE_USERNAME: stages

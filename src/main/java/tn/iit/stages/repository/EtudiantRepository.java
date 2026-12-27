@@ -6,4 +6,6 @@ import tn.iit.stages.entity.Etudiant;
 
 public interface EtudiantRepository extends JpaRepository<Etudiant, Long> {
     List<Etudiant> findByEncadrantId(Long encadrantId);
+    boolean existsByEmail(String email);
+    boolean existsByEmailAndIdNot(String email, Long id);
 }
