@@ -8,8 +8,10 @@ import {
   Etape,
   EtapeRequest,
   EtudiantEnseignant,
+  EtudiantCreationRequest,
   EtudiantRequest,
   Enseignant,
+  EnseignantCreationRequest,
   EnseignantRequest,
   Entreprise,
   EntrepriseRequest,
@@ -38,6 +40,10 @@ export class StageApiService {
     return this.http.get<Stage>(`/api/etudiants/${etudiantId}/stage`);
   }
 
+  getMonStage(): Observable<Stage> {
+    return this.http.get<Stage>('/api/etudiants/me/stage');
+  }
+
   getEtapes(stageId: number): Observable<Etape[]> {
     return this.http.get<Etape[]>(`/api/stages/${stageId}/etapes`);
   }
@@ -62,7 +68,7 @@ export class StageApiService {
     return this.http.get<AdminEtudiant[]>('/api/admin/etudiants');
   }
 
-  createEtudiant(request: EtudiantRequest): Observable<AdminEtudiant> {
+  createEtudiant(request: EtudiantCreationRequest): Observable<AdminEtudiant> {
     return this.http.post<AdminEtudiant>('/api/admin/etudiants', request);
   }
 
@@ -82,7 +88,7 @@ export class StageApiService {
     return this.http.get<Enseignant[]>('/api/admin/enseignants');
   }
 
-  createEnseignant(request: EnseignantRequest): Observable<Enseignant> {
+  createEnseignant(request: EnseignantCreationRequest): Observable<Enseignant> {
     return this.http.post<Enseignant>('/api/admin/enseignants', request);
   }
 

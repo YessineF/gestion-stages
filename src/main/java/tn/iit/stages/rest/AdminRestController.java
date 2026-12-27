@@ -32,12 +32,12 @@ public class AdminRestController {
 
     @PostMapping("/etudiants")
     @ResponseStatus(HttpStatus.CREATED)
-    public AdminEtudiantDto creerEtudiant(@Valid @RequestBody EtudiantRequest request) {
+    public AdminEtudiantDto creerEtudiant(@Valid @RequestBody EtudiantCreationRequest request) {
         Etudiant etudiant = new Etudiant();
         etudiant.setNom(request.nom());
         etudiant.setEmail(request.email());
         etudiant.setClasse(request.classe());
-        return dto(etudiantService.creer(etudiant));
+        return dto(etudiantService.creerAvecCompte(etudiant, request.motDePasse()));
     }
 
     @PutMapping("/etudiants/{id}")
@@ -66,11 +66,11 @@ public class AdminRestController {
 
     @PostMapping("/enseignants")
     @ResponseStatus(HttpStatus.CREATED)
-    public EnseignantDto creerEnseignant(@Valid @RequestBody EnseignantRequest request) {
+    public EnseignantDto creerEnseignant(@Valid @RequestBody EnseignantCreationRequest request) {
         Enseignant enseignant = new Enseignant();
         enseignant.setNom(request.nom());
         enseignant.setEmail(request.email());
-        return dto(enseignantService.creer(enseignant));
+        return dto(enseignantService.creerAvecCompte(enseignant, request.motDePasse()));
     }
 
     @PutMapping("/enseignants/{id}")

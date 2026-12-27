@@ -4,6 +4,7 @@ import tn.iit.stages.entity.Enseignant;
 import tn.iit.stages.entity.Etudiant;
 import tn.iit.stages.repository.EtudiantRepository;
 import tn.iit.stages.repository.EnseignantRepository;
+import tn.iit.stages.repository.CompteRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -15,10 +16,15 @@ public class EtudiantService {
 
     private final EtudiantRepository etudiantRepository;
     private final EnseignantRepository enseignantRepository;
+    private final CompteRepository compteRepository;
+    private final CompteService compteService;
 
-    public EtudiantService(EtudiantRepository etudiantRepository, EnseignantRepository enseignantRepository) {
+    public EtudiantService(EtudiantRepository etudiantRepository, EnseignantRepository enseignantRepository,
+            CompteRepository compteRepository, CompteService compteService) {
         this.etudiantRepository = etudiantRepository;
         this.enseignantRepository = enseignantRepository;
+        this.compteRepository = compteRepository;
+        this.compteService = compteService;
     }
 
     public List<Etudiant> lister() {
@@ -42,6 +48,7 @@ public class EtudiantService {
         etudiant.setNom(nom);
         etudiant.setEmail(email);
         etudiant.setClasse(classe);
+        compteRepository.findByEtudiantId(id).ifPresent(compte -> compte.setEmail(email.trim().toLowerCase()));
         return etudiantRepository.save(etudiant);
     }
 
@@ -52,8 +59,16 @@ public class EtudiantService {
         return etudiantRepository.save(etudiant);
     }
 
+    public Etudiant creerAvecCompte(Etudiant etudiant, String motDePasse) {
+        Etudiant cree = creer(etudiant);
+        compteService.creerPourEtudiant(cree, motDePasse);
+        return cree;
+    }
+
     public void supprimer(Long id) {
-        etudiantRepository.delete(trouver(id));
+        Etudiant etudiant = trouver(id);
+        compteRepository.findByEtudiantId(id).ifPresent(compteRepository::delete);
+        etudiantRepository.delete(etudiant);
     }
 
     public List<Etudiant> parEncadrant(Long enseignantId) {

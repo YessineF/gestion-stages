@@ -60,6 +60,10 @@ export interface EtudiantRequest {
   classe: string;
 }
 
+export interface EtudiantCreationRequest extends EtudiantRequest {
+  motDePasse: string;
+}
+
 export interface Enseignant {
   id: number;
   nom: string;
@@ -69,6 +73,10 @@ export interface Enseignant {
 export interface EnseignantRequest {
   nom: string;
   email: string;
+}
+
+export interface EnseignantCreationRequest extends EnseignantRequest {
+  motDePasse: string;
 }
 
 export interface Entreprise {
@@ -158,4 +166,18 @@ export interface Statistiques {
   enAttente: number;
   enCours: number;
   termine: number;
+}
+
+export type Role = 'ADMIN' | 'ENSEIGNANT' | 'ETUDIANT';
+
+export interface AuthUser {
+  email: string;
+  nom: string;
+  role: Role;
+  profilId: number;
+}
+
+export interface LoginRequest {
+  email: string;
+  motDePasse: string;
 }

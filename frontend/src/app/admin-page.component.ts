@@ -88,6 +88,19 @@ type AdminSection = 'etudiants' | 'enseignants' | 'entreprises' | 'stages';
                     <input id="student-class" class="form-control" name="studentClass" required
                       [(ngModel)]="studentForm.classe">
                   </div>
+                  @if (studentForm.id === null) {
+                    <div class="col-12 col-md-4">
+                      <label class="form-label" for="student-password">Mot de passe initial</label>
+                      <input id="student-password" class="form-control" name="studentPassword"
+                        type="password" autocomplete="new-password" required minlength="10" maxlength="72"
+                        [(ngModel)]="studentForm.motDePasse" #studentPassword="ngModel"
+                        [class.is-invalid]="studentPassword.invalid && studentPassword.touched">
+                      @if (studentPassword.invalid && studentPassword.touched) {
+                        <div class="invalid-feedback">Au moins 10 caractères sont requis.</div>
+                      }
+                      <div class="form-text">À transmettre à l’étudiant de façon sécurisée.</div>
+                    </div>
+                  }
                 </div>
                 <div class="d-flex gap-2 mt-3">
                   <button class="btn btn-primary" type="submit"
@@ -148,16 +161,29 @@ type AdminSection = 'etudiants' | 'enseignants' | 'entreprises' | 'stages';
             <h3 class="h5">{{ teacherForm.id ? 'Modifier l’enseignant' : 'Ajouter un enseignant' }}</h3>
             <form #teacherEditor="ngForm" (ngSubmit)="saveTeacher(teacherEditor)">
               <div class="row g-3">
-                <div class="col-12 col-md-6">
+                <div class="col-12 col-md-4">
                   <label class="form-label" for="teacher-name">Nom</label>
                   <input id="teacher-name" class="form-control" name="teacherName" required
                     [(ngModel)]="teacherForm.nom">
                 </div>
-                <div class="col-12 col-md-6">
+                <div class="col-12 col-md-4">
                   <label class="form-label" for="teacher-email">E-mail</label>
                   <input id="teacher-email" class="form-control" name="teacherEmail" type="email"
                     required [(ngModel)]="teacherForm.email">
                 </div>
+                @if (teacherForm.id === null) {
+                  <div class="col-12 col-md-4">
+                    <label class="form-label" for="teacher-password">Mot de passe initial</label>
+                    <input id="teacher-password" class="form-control" name="teacherPassword"
+                      type="password" autocomplete="new-password" required minlength="10" maxlength="72"
+                      [(ngModel)]="teacherForm.motDePasse" #teacherPassword="ngModel"
+                      [class.is-invalid]="teacherPassword.invalid && teacherPassword.touched">
+                    @if (teacherPassword.invalid && teacherPassword.touched) {
+                      <div class="invalid-feedback">Au moins 10 caractères sont requis.</div>
+                    }
+                    <div class="form-text">À transmettre à l’enseignant de façon sécurisée.</div>
+                  </div>
+                }
               </div>
               <div class="d-flex gap-2 mt-3">
                 <button class="btn btn-primary" type="submit"
@@ -332,8 +358,8 @@ export class AdminPageComponent implements OnInit {
   readonly success = signal<string | null>(null);
   readonly statuses = ['EN_ATTENTE', 'EN_COURS', 'TERMINE'] as const;
 
-  studentForm = { id: null as number | null, nom: '', email: '', classe: '' };
-  teacherForm = { id: null as number | null, nom: '', email: '' };
+  studentForm = { id: null as number | null, nom: '', email: '', classe: '', motDePasse: '' };
+  teacherForm = { id: null as number | null, nom: '', email: '', motDePasse: '' };
   companyForm = { id: null as number | null, nom: '', adresse: '', contact: '' };
   stageForm: StageRequest = { sujet: '', dateDebut: '', dateFin: '', etudiantId: 0, entrepriseId: 0 };
 
@@ -349,21 +375,27 @@ export class AdminPageComponent implements OnInit {
     };
     const id = this.studentForm.id;
     await this.perform(async () => {
-      if (id === null) await firstValueFrom(this.api.createEtudiant(request));
-      else await firstValueFrom(this.api.updateEtudiant(id, request));
+      if (id === null) {
+        await firstValueFrom(this.api.createEtudiant({
+          ...request,
+          motDePasse: this.studentForm.motDePasse,
+        }));
+      } else {
+        await firstValueFrom(this.api.updateEtudiant(id, request));
+      }
       this.resetStudent();
       form.resetForm();
-    }, 'Étudiant enregistré.');
+    }, id === null ? 'Étudiant et compte créés.' : 'Étudiant modifié.');
   }
 
   editStudent(student: AdminEtudiant): void {
     this.studentForm = {
-      id: student.id, nom: student.nom, email: student.email, classe: student.classe,
+      id: student.id, nom: student.nom, email: student.email, classe: student.classe, motDePasse: '',
     };
   }
 
   resetStudent(): void {
-    this.studentForm = { id: null, nom: '', email: '', classe: '' };
+    this.studentForm = { id: null, nom: '', email: '', classe: '', motDePasse: '' };
   }
 
   async assignTeacher(student: AdminEtudiant, teacherId: number | null): Promise<void> {
@@ -384,19 +416,25 @@ export class AdminPageComponent implements OnInit {
     };
     const id = this.teacherForm.id;
     await this.perform(async () => {
-      if (id === null) await firstValueFrom(this.api.createEnseignant(request));
-      else await firstValueFrom(this.api.updateEnseignant(id, request));
+      if (id === null) {
+        await firstValueFrom(this.api.createEnseignant({
+          ...request,
+          motDePasse: this.teacherForm.motDePasse,
+        }));
+      } else {
+        await firstValueFrom(this.api.updateEnseignant(id, request));
+      }
       this.resetTeacher();
       form.resetForm();
-    }, 'Enseignant enregistré.');
+    }, id === null ? 'Enseignant et compte créés.' : 'Enseignant modifié.');
   }
 
   editTeacher(teacher: Enseignant): void {
-    this.teacherForm = { id: teacher.id, nom: teacher.nom, email: teacher.email };
+    this.teacherForm = { id: teacher.id, nom: teacher.nom, email: teacher.email, motDePasse: '' };
   }
 
   resetTeacher(): void {
-    this.teacherForm = { id: null, nom: '', email: '' };
+    this.teacherForm = { id: null, nom: '', email: '', motDePasse: '' };
   }
 
   async deleteTeacher(teacher: Enseignant): Promise<void> {
