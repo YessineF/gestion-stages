@@ -3,10 +3,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { AvancementRequest, Etape, Etudiant, Livrable, Observation, Stage } from './models';
+import { AvancementRequest, Etape, Livrable, Observation, Stage } from './models';
 import { StageCardComponent } from './stage-card.component';
 import { StepCardComponent } from './step-card.component';
 import { StageApiService } from './api.service';
+import { AuthService } from './auth.service';
 
 @Component({
   selector: 'app-student-page',
@@ -21,28 +22,8 @@ import { StageApiService } from './api.service';
         <div class="alert alert-success" role="status">{{ success() }}</div>
       }
 
-      <section class="card section-card mb-4">
-        <div class="card-body p-4">
-          <label for="student" class="form-label fw-semibold">Choisir mon nom</label>
-          @if (loadingStudents()) {
-            <div class="d-flex align-items-center gap-2 text-secondary" role="status">
-              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-              Chargement des étudiants…
-            </div>
-          } @else if (students().length === 0) {
-            <p class="text-secondary mb-0">Aucun étudiant n'est disponible.</p>
-          } @else {
-            <select id="student" class="form-select" [ngModel]="selectedStudentId()"
-              (ngModelChange)="selectStudent($event)" name="student">
-              <option [ngValue]="null">Sélectionnez votre nom</option>
-              @for (student of students(); track student.id) {
-                <option [ngValue]="student.id">{{ student.nom }} ({{ student.classe }})</option>
-              }
-            </select>
-            <div class="form-text">Aucun compte ni mot de passe n'est requis.</div>
-          }
-        </div>
-      </section>
+      <p class="text-uppercase small fw-semibold text-secondary mb-1">Espace étudiant</p>
+      <h2 class="h3 mb-4">Mon stage</h2>
 
       @if (loadingDashboard()) {
         <div class="text-center text-secondary py-5" role="status">
@@ -164,15 +145,14 @@ import { StageApiService } from './api.service';
 })
 export class StudentPageComponent implements OnInit {
   private readonly api = inject(StageApiService);
+  private readonly auth = inject(AuthService);
   private dashboardRequestId = 0;
 
-  readonly students = signal<Etudiant[]>([]);
   readonly selectedStudentId = signal<number | null>(null);
   readonly stage = signal<Stage | null>(null);
   readonly etapes = signal<Etape[]>([]);
   readonly livrables = signal<Livrable[]>([]);
   readonly observations = signal<Observation[]>([]);
-  readonly loadingStudents = signal(true);
   readonly loadingDashboard = signal(false);
   readonly depositing = signal(false);
   readonly savingStepId = signal<number | null>(null);
@@ -183,38 +163,27 @@ export class StudentPageComponent implements OnInit {
   livrableUrl = '';
 
   ngOnInit(): void {
-    void this.loadStudents();
+    void this.loadDashboard();
   }
 
-  async loadStudents(): Promise<void> {
-    this.error.set(null);
-    this.loadingStudents.set(true);
-    try {
-      this.students.set(await firstValueFrom(this.api.getEtudiants()));
-    } catch (error: unknown) {
-      this.error.set(this.messageFor(error));
-    } finally {
-      this.loadingStudents.set(false);
+  async loadDashboard(): Promise<void> {
+    const studentId = this.auth.user()?.profilId;
+    if (studentId === undefined) {
+      this.error.set('Votre profil étudiant est indisponible. Reconnectez-vous.');
+      return;
     }
-  }
-
-  async selectStudent(value: number | null): Promise<void> {
     const requestId = ++this.dashboardRequestId;
     this.error.set(null);
     this.success.set(null);
-    this.selectedStudentId.set(value);
+    this.selectedStudentId.set(studentId);
     this.stage.set(null);
     this.etapes.set([]);
     this.livrables.set([]);
     this.observations.set([]);
-    if (value === null) {
-      this.loadingDashboard.set(false);
-      return;
-    }
 
     this.loadingDashboard.set(true);
     try {
-      const currentStage = await firstValueFrom(this.api.getStage(value));
+      const currentStage = await firstValueFrom(this.api.getMonStage());
       const [etapes, livrables, observations] = await Promise.all([
         firstValueFrom(this.api.getEtapes(currentStage.id)),
         firstValueFrom(this.api.getLivrables(currentStage.id)),

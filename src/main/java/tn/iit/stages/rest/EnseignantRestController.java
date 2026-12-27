@@ -3,10 +3,12 @@ package tn.iit.stages.rest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import tn.iit.stages.dto.*;
 import tn.iit.stages.entity.*;
 import tn.iit.stages.service.*;
+import tn.iit.stages.security.ComptePrincipal;
 
 @RestController
 @RequestMapping("/api/enseignants")
@@ -35,16 +37,15 @@ public class EnseignantRestController {
     }
 
     @GetMapping
-    public List<EnseignantDto> enseignants() {
-        return enseignantService.lister().stream()
-                .map(enseignant -> new EnseignantDto(
-                        enseignant.getId(), enseignant.getNom(), enseignant.getEmail()))
-                .toList();
+    public List<EnseignantDto> enseignants(@AuthenticationPrincipal ComptePrincipal principal) {
+        Enseignant enseignant = enseignantService.trouver(principal.getProfilId());
+        return List.of(new EnseignantDto(enseignant.getId(), enseignant.getNom(), enseignant.getEmail()));
     }
 
     @GetMapping("/{enseignantId}/etudiants")
-    public List<EtudiantEnseignantDto> etudiants(@PathVariable Long enseignantId) {
-        enseignantService.trouver(enseignantId);
+    public List<EtudiantEnseignantDto> etudiants(@PathVariable Long enseignantId,
+            @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         return etudiantService.parEncadrant(enseignantId).stream()
                 .map(etudiant -> new EtudiantEnseignantDto(
                         etudiant.getId(), etudiant.getNom(), etudiant.getEmail(), etudiant.getClasse(),
@@ -55,12 +56,16 @@ public class EnseignantRestController {
     }
 
     @GetMapping("/{enseignantId}/stages/{stageId}")
-    public StageEnseignantDto stage(@PathVariable Long enseignantId, @PathVariable Long stageId) {
+    public StageEnseignantDto stage(@PathVariable Long enseignantId, @PathVariable Long stageId,
+            @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         return stageDto(espaceService.verifierStageEncadre(enseignantId, stageId));
     }
 
     @GetMapping("/{enseignantId}/stages/{stageId}/reunions")
-    public List<ReunionDto> reunions(@PathVariable Long enseignantId, @PathVariable Long stageId) {
+    public List<ReunionDto> reunions(@PathVariable Long enseignantId, @PathVariable Long stageId,
+            @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         return reunionService.parStage(stageId).stream().map(this::reunionDto).toList();
     }
@@ -68,7 +73,8 @@ public class EnseignantRestController {
     @PostMapping("/{enseignantId}/stages/{stageId}/reunions")
     @ResponseStatus(HttpStatus.CREATED)
     public ReunionDto ajouterReunion(@PathVariable Long enseignantId, @PathVariable Long stageId,
-            @Valid @RequestBody ReunionRequest request) {
+            @Valid @RequestBody ReunionRequest request, @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         Reunion reunion = new Reunion();
         reunion.setDate(request.date());
@@ -78,7 +84,9 @@ public class EnseignantRestController {
 
     @PutMapping("/{enseignantId}/stages/{stageId}/reunions/{reunionId}")
     public ReunionDto modifierReunion(@PathVariable Long enseignantId, @PathVariable Long stageId,
-            @PathVariable Long reunionId, @Valid @RequestBody ReunionRequest request) {
+            @PathVariable Long reunionId, @Valid @RequestBody ReunionRequest request,
+            @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         espaceService.verifierReunionDuStage(stageId, reunionId);
         reunionService.modifier(stageId, reunionId, request.date(), request.compteRendu());
@@ -88,14 +96,17 @@ public class EnseignantRestController {
     @DeleteMapping("/{enseignantId}/stages/{stageId}/reunions/{reunionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void supprimerReunion(@PathVariable Long enseignantId, @PathVariable Long stageId,
-            @PathVariable Long reunionId) {
+            @PathVariable Long reunionId, @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         espaceService.verifierReunionDuStage(stageId, reunionId);
         reunionService.supprimer(stageId, reunionId);
     }
 
     @GetMapping("/{enseignantId}/stages/{stageId}/observations")
-    public List<ObservationDto> observations(@PathVariable Long enseignantId, @PathVariable Long stageId) {
+    public List<ObservationDto> observations(@PathVariable Long enseignantId, @PathVariable Long stageId,
+            @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         return observationService.parStage(stageId).stream()
                 .map(observation -> new ObservationDto(observation.getId(), observation.getTexte(),
@@ -106,7 +117,8 @@ public class EnseignantRestController {
     @PostMapping("/{enseignantId}/stages/{stageId}/observations")
     @ResponseStatus(HttpStatus.CREATED)
     public ObservationDto ajouterObservation(@PathVariable Long enseignantId, @PathVariable Long stageId,
-            @Valid @RequestBody ObservationRequest request) {
+            @Valid @RequestBody ObservationRequest request, @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         Observation observation = new Observation();
         observation.setTexte(request.texte());
@@ -117,7 +129,9 @@ public class EnseignantRestController {
     }
 
     @GetMapping("/{enseignantId}/stages/{stageId}/etapes")
-    public List<EtapeDto> etapes(@PathVariable Long enseignantId, @PathVariable Long stageId) {
+    public List<EtapeDto> etapes(@PathVariable Long enseignantId, @PathVariable Long stageId,
+            @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         return etapeService.parStage(stageId).stream().map(this::etapeDto).toList();
     }
@@ -125,7 +139,8 @@ public class EnseignantRestController {
     @PostMapping("/{enseignantId}/stages/{stageId}/etapes")
     @ResponseStatus(HttpStatus.CREATED)
     public EtapeDto ajouterEtape(@PathVariable Long enseignantId, @PathVariable Long stageId,
-            @Valid @RequestBody EtapeRequest request) {
+            @Valid @RequestBody EtapeRequest request, @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         EtapeStage etape = new EtapeStage();
         etape.setTitre(request.titre());
@@ -134,7 +149,8 @@ public class EnseignantRestController {
 
     @PutMapping("/{enseignantId}/stages/{stageId}/etapes/{etapeId}/valider")
     public EtapeDto validerEtape(@PathVariable Long enseignantId, @PathVariable Long stageId,
-            @PathVariable Long etapeId) {
+            @PathVariable Long etapeId, @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         espaceService.verifierEtapeDuStage(stageId, etapeId);
         etapeService.valider(etapeId);
@@ -142,7 +158,9 @@ public class EnseignantRestController {
     }
 
     @GetMapping("/{enseignantId}/stages/{stageId}/livrables")
-    public List<LivrableDto> livrables(@PathVariable Long enseignantId, @PathVariable Long stageId) {
+    public List<LivrableDto> livrables(@PathVariable Long enseignantId, @PathVariable Long stageId,
+            @AuthenticationPrincipal ComptePrincipal principal) {
+        verifierIdentite(enseignantId, principal);
         espaceService.verifierStageEncadre(enseignantId, stageId);
         return livrableService.parStage(stageId).stream()
                 .map(livrable -> new LivrableDto(
@@ -169,5 +187,11 @@ public class EnseignantRestController {
     private EtapeDto etapeDto(EtapeStage etape) {
         return new EtapeDto(etape.getId(), etape.getTitre(), etape.getAvancement(),
                 etape.getTravaux(), etape.getStatut().name());
+    }
+
+    private void verifierIdentite(Long enseignantId, ComptePrincipal principal) {
+        if (!enseignantId.equals(principal.getProfilId())) {
+            throw new tn.iit.stages.exception.AccesInterditException("Accès interdit");
+        }
     }
 }

@@ -23,6 +23,9 @@ services:
       SPRING_DATASOURCE_USERNAME: stages
       SPRING_DATASOURCE_PASSWORD: stages_dev
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Définissez ADMIN_EMAIL dans .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Définissez ADMIN_PASSWORD dans .env}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     depends_on:
       db:
         condition: service_healthy

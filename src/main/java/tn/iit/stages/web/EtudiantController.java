@@ -40,14 +40,21 @@ public class EtudiantController {
     }
 
     @PostMapping
-    public String enregistrer(@Valid @ModelAttribute("etudiant") Etudiant etudiant, BindingResult result, Model model) {
+    public String enregistrer(@Valid @ModelAttribute("etudiant") Etudiant etudiant, BindingResult result,
+            @RequestParam(required = false) String motDePasse, Model model) {
         if (result.hasErrors()) {
             return page(model);
         }
         if (etudiant.getId() != null) {
-            etudiant.setEncadrant(etudiantService.trouver(etudiant.getId()).getEncadrant());
+            etudiantService.modifier(etudiant.getId(), etudiant.getNom(), etudiant.getEmail(), etudiant.getClasse());
+        } else {
+            try {
+                etudiantService.creerAvecCompte(etudiant, motDePasse);
+            } catch (IllegalArgumentException | IllegalStateException exception) {
+                model.addAttribute("message", exception.getMessage());
+                return page(model);
+            }
         }
-        etudiantService.enregistrer(etudiant);
         return "redirect:/admin/etudiants";
     }
 

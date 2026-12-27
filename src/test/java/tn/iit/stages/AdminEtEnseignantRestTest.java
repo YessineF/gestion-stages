@@ -7,13 +7,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
 import tn.iit.stages.entity.*;
@@ -46,18 +51,27 @@ class AdminEtEnseignantRestTest {
     @Autowired
     private EtapeStageRepository etapeRepository;
 
+    @Autowired
+    private CompteRepository compteRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(SecurityMockMvcConfigurers.springSecurity())
+                .build();
     }
 
     @Test
     void invalideUnEtudiantAvecUnMessageLisible() throws Exception {
-        mockMvc.perform(post("/api/admin/etudiants")
+        mockMvc.perform(withCsrf(post("/api/admin/etudiants")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"nom":"","email":"pas-un-email","classe":""}
-                                """))
+                                """)
+                        .with(user("admin").roles("ADMIN"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").isNotEmpty());
     }
@@ -66,13 +80,54 @@ class AdminEtEnseignantRestTest {
     void signaleUnEmailDupliqueCommeConflit() throws Exception {
         etudiantRepository.save(etudiant("email-duplique@test.tn", null));
 
-        mockMvc.perform(post("/api/admin/etudiants")
+        mockMvc.perform(withCsrf(post("/api/admin/etudiants")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"nom":"Autre étudiant","email":"email-duplique@test.tn","classe":"GL3"}
-                                """))
+                                {"nom":"Autre étudiant","email":"email-duplique@test.tn","classe":"GL3",
+                                 "motDePasse":"MotDePasseTest2026"}
+                                """)
+                        .with(user("admin").roles("ADMIN"))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void creerUnEtudiantEtUnEnseignantAvecDesMotsDePasseHaches() throws Exception {
+        mockMvc.perform(withCsrf(post("/api/admin/etudiants")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nom":"Nouvel étudiant","email":"nouveau-etudiant@test.tn",
+                                 "classe":"GL3","motDePasse":"MotDePasseEtudiant2026"}
+                                """)
+                        .with(user("admin").roles("ADMIN"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.motDePasse").doesNotExist());
+
+        mockMvc.perform(withCsrf(post("/api/admin/enseignants")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nom":"Nouvel enseignant","email":"nouvel-enseignant@test.tn",
+                                 "motDePasse":"MotDePasseEnseignant2026"}
+                                """)
+                        .with(user("admin").roles("ADMIN"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.motDePasse").doesNotExist());
+
+        var compteEtudiant = compteRepository.findByEmailIgnoreCase("nouveau-etudiant@test.tn").orElseThrow();
+        var compteEnseignant = compteRepository.findByEmailIgnoreCase("nouvel-enseignant@test.tn").orElseThrow();
+        org.junit.jupiter.api.Assertions.assertTrue(
+                passwordEncoder.matches("MotDePasseEtudiant2026", compteEtudiant.getMotDePasse()));
+        org.junit.jupiter.api.Assertions.assertTrue(
+                passwordEncoder.matches("MotDePasseEnseignant2026", compteEnseignant.getMotDePasse()));
+
+        mockMvc.perform(withCsrf(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"nouvel-enseignant@test.tn",
+                                 "motDePasse":"MotDePasseEnseignant2026"}
+                                """)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ENSEIGNANT"));
     }
 
     @Test
@@ -80,11 +135,12 @@ class AdminEtEnseignantRestTest {
         Enseignant encadrant = enseignantRepository.save(enseignant("encadrant-preserve@test.tn"));
         Etudiant etudiant = etudiantRepository.save(etudiant("etu-preserve@test.tn", encadrant));
 
-        mockMvc.perform(put("/api/admin/etudiants/{id}", etudiant.getId())
+        mockMvc.perform(withCsrf(put("/api/admin/etudiants/{id}", etudiant.getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"nom":"Étudiant modifié","email":"etu-preserve@test.tn","classe":"GL3"}
-                                """))
+                                """)
+                        .with(user("admin").roles("ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.encadrantId").value(encadrant.getId()))
                 .andExpect(jsonPath("$.nom").value("Étudiant modifié"));
@@ -98,7 +154,7 @@ class AdminEtEnseignantRestTest {
         Stage stage = stageRepository.save(stage(etudiant));
 
         mockMvc.perform(get("/api/enseignants/{enseignantId}/stages/{stageId}",
-                        autre.getId(), stage.getId()))
+                        autre.getId(), stage.getId()).with(user(principal(encadrant))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").isNotEmpty());
     }
@@ -123,17 +179,35 @@ class AdminEtEnseignantRestTest {
         etape.setStage(autreStage);
         etape = etapeRepository.save(etape);
 
-        mockMvc.perform(put("/api/enseignants/{enseignantId}/stages/{stageId}/reunions/{reunionId}",
+        mockMvc.perform(withCsrf(put("/api/enseignants/{enseignantId}/stages/{stageId}/reunions/{reunionId}",
                         encadrant.getId(), stageEncadre.getId(), reunion.getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"date":"2027-03-02","compteRendu":"Modification"}
-                                """))
+                                """)
+                        .with(user(principal(encadrant)))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").isNotEmpty());
 
-        mockMvc.perform(put("/api/enseignants/{enseignantId}/stages/{stageId}/etapes/{etapeId}/valider",
-                        encadrant.getId(), stageEncadre.getId(), etape.getId()))
+        mockMvc.perform(withCsrf(put("/api/enseignants/{enseignantId}/stages/{stageId}/etapes/{etapeId}/valider",
+                        encadrant.getId(), stageEncadre.getId(), etape.getId())
+                        .with(user(principal(encadrant)))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void refuseAUnEtudiantLeStageDunAutreProfil() throws Exception {
+        Etudiant connecte = etudiantRepository.save(etudiant("connecte@test.tn", null));
+        Etudiant autre = etudiantRepository.save(etudiant("autre-etudiant@test.tn", null));
+        Compte compte = new Compte();
+        compte.setEmail(connecte.getEmail());
+        compte.setMotDePasse("unused");
+        compte.setRole(RoleCompte.ETUDIANT);
+        compte.setEtudiant(connecte);
+
+        mockMvc.perform(get("/api/etudiants/{id}/stage", autre.getId())
+                        .with(user(new tn.iit.stages.security.ComptePrincipal(compte))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").isNotEmpty());
     }
@@ -143,6 +217,27 @@ class AdminEtEnseignantRestTest {
         enseignant.setNom("Enseignant de test");
         enseignant.setEmail(email);
         return enseignant;
+    }
+
+    private tn.iit.stages.security.ComptePrincipal principal(Enseignant enseignant) {
+        Compte compte = new Compte();
+        compte.setEmail(enseignant.getEmail());
+        compte.setMotDePasse("unused");
+        compte.setRole(RoleCompte.ENSEIGNANT);
+        compte.setEnseignant(enseignant);
+        return new tn.iit.stages.security.ComptePrincipal(compte);
+    }
+
+    private MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder request)
+            throws Exception {
+        var result = mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Cookie cookie = result.getResponse().getCookie("XSRF-TOKEN");
+        if (cookie == null) {
+            throw new AssertionError("Le endpoint CSRF doit renvoyer le cookie XSRF-TOKEN");
+        }
+        return request.cookie(cookie).header("X-XSRF-TOKEN", cookie.getValue());
     }
 
     private Etudiant etudiant(String email, Enseignant encadrant) {

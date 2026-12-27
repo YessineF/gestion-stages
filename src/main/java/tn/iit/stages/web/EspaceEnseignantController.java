@@ -5,8 +5,12 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import tn.iit.stages.entity.*;
+import tn.iit.stages.security.ComptePrincipal;
 import tn.iit.stages.service.*;
+import tn.iit.stages.exception.AccesInterditException;
 
 @Controller
 @RequestMapping("/enseignants")
@@ -35,13 +39,14 @@ public class EspaceEnseignantController {
     }
 
     @GetMapping
-    public String choisir(Model model) {
-        model.addAttribute("enseignants", enseignantService.lister());
-        return "enseignant/liste";
+    public String choisir() {
+        ComptePrincipal principal = principalCourant();
+        return "redirect:/enseignants/" + principal.getProfilId() + "/etudiants";
     }
 
     @GetMapping("/{enseignantId}/etudiants")
     public String etudiants(@PathVariable Long enseignantId, Model model) {
+        verifierIdentite(enseignantId);
         var etudiants = etudiantService.parEncadrant(enseignantId);
         model.addAttribute("enseignant", enseignantService.trouver(enseignantId));
         model.addAttribute("etudiants", etudiants);
@@ -124,11 +129,26 @@ public class EspaceEnseignantController {
     }
 
     private Stage verifier(Long enseignantId, Long stageId) {
+        verifierIdentite(enseignantId);
         Stage stage = stageService.trouver(stageId);
         Enseignant encadrant = stage.getEtudiant().getEncadrant();
         if (encadrant == null || !encadrant.getId().equals(enseignantId)) {
-            throw new IllegalArgumentException("Ce stage n'est pas encadré par cet enseignant");
+            throw new AccesInterditException("Ce stage n'est pas encadré par cet enseignant");
         }
         return stage;
+    }
+
+    private void verifierIdentite(Long enseignantId) {
+        if (!enseignantId.equals(principalCourant().getProfilId())) {
+            throw new AccesInterditException("Accès interdit");
+        }
+    }
+
+    private ComptePrincipal principalCourant() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof ComptePrincipal principal)) {
+            throw new AccesInterditException("Authentification requise");
+        }
+        return principal;
     }
 }

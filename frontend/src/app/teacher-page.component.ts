@@ -4,8 +4,8 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { StageApiService } from './api.service';
+import { AuthService } from './auth.service';
 import {
-  Enseignant,
   Etape,
   EtudiantEnseignant,
   Livrable,
@@ -24,23 +24,6 @@ import {
       <h2 class="h3 mb-4">Suivi des stages encadrés</h2>
       @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
       @if (success()) { <div class="alert alert-success" role="status">{{ success() }}</div> }
-
-      <section class="card section-card mb-4"><div class="card-body p-4">
-        <label for="teacher" class="form-label fw-semibold">Choisir mon nom</label>
-        @if (loadingTeachers()) {
-          <div class="text-secondary" role="status">Chargement des enseignants…</div>
-        } @else if (teachers().length === 0) {
-          <p class="text-secondary mb-0">Aucun enseignant n'est disponible.</p>
-        } @else {
-          <select id="teacher" class="form-select" [ngModel]="selectedTeacherId()"
-            (ngModelChange)="selectTeacher($event)" name="teacher">
-            <option [ngValue]="null">Sélectionnez votre nom</option>
-            @for (teacher of teachers(); track teacher.id) {
-              <option [ngValue]="teacher.id">{{ teacher.nom }} — {{ teacher.email }}</option>
-            }
-          </select>
-        }
-      </div></section>
 
       @if (selectedTeacherId() !== null && loadingStudents()) {
         <div class="text-center text-secondary py-4" role="status">
@@ -244,8 +227,8 @@ import {
 })
 export class TeacherPageComponent implements OnInit {
   private readonly api = inject(StageApiService);
+  private readonly auth = inject(AuthService);
 
-  readonly teachers = signal<Enseignant[]>([]);
   readonly students = signal<EtudiantEnseignant[]>([]);
   readonly stage = signal<StageEnseignant | null>(null);
   readonly reunions = signal<Reunion[]>([]);
@@ -254,7 +237,6 @@ export class TeacherPageComponent implements OnInit {
   readonly livrables = signal<Livrable[]>([]);
   readonly selectedTeacherId = signal<number | null>(null);
   readonly selectedStageId = signal<number | null>(null);
-  readonly loadingTeachers = signal(true);
   readonly loadingStudents = signal(false);
   readonly loadingStage = signal(false);
   readonly loading = signal(false);
@@ -266,7 +248,7 @@ export class TeacherPageComponent implements OnInit {
   stepTitle = '';
 
   ngOnInit(): void {
-    void this.loadTeachers();
+    void this.loadStudents();
   }
 
   studentCountWithoutStage(): number {
@@ -277,12 +259,13 @@ export class TeacherPageComponent implements OnInit {
     return step.statut === 'VALIDEE' ? 'Validée' : step.statut === 'DECLAREE' ? 'Déclarée' : 'À faire';
   }
 
-  async selectTeacher(id: number | null): Promise<void> {
+  private async loadStudents(): Promise<void> {
+    const id = this.auth.user()?.profilId;
+    if (id === undefined) {
+      this.error.set('Votre profil enseignant est indisponible. Reconnectez-vous.');
+      return;
+    }
     this.selectedTeacherId.set(id);
-    this.selectedStageId.set(null);
-    this.stage.set(null);
-    this.students.set([]);
-    if (id === null) return;
     this.loadingStudents.set(true);
     this.clearMessages();
     try {
@@ -379,17 +362,6 @@ export class TeacherPageComponent implements OnInit {
     await this.perform(
       () => firstValueFrom(this.api.validateEtape(teacherId, stageId, step.id)),
       'Étape validée.');
-  }
-
-  private async loadTeachers(): Promise<void> {
-    this.loadingTeachers.set(true);
-    try {
-      this.teachers.set(await firstValueFrom(this.api.getEnseignants()));
-    } catch (error: unknown) {
-      this.error.set(this.errorMessage(error));
-    } finally {
-      this.loadingTeachers.set(false);
-    }
   }
 
   private async loadStage(): Promise<void> {

@@ -36,11 +36,21 @@ public class EnseignantController {
     }
 
     @PostMapping
-    public String enregistrer(@Valid @ModelAttribute("enseignant") Enseignant enseignant, BindingResult result, Model model) {
+    public String enregistrer(@Valid @ModelAttribute("enseignant") Enseignant enseignant, BindingResult result,
+            @RequestParam(required = false) String motDePasse, Model model) {
         if (result.hasErrors()) {
             return page(model);
         }
-        enseignantService.enregistrer(enseignant);
+        if (enseignant.getId() != null) {
+            enseignantService.modifier(enseignant.getId(), enseignant.getNom(), enseignant.getEmail());
+        } else {
+            try {
+                enseignantService.creerAvecCompte(enseignant, motDePasse);
+            } catch (IllegalArgumentException | IllegalStateException exception) {
+                model.addAttribute("message", exception.getMessage());
+                return page(model);
+            }
+        }
         return "redirect:/admin/enseignants";
     }
 

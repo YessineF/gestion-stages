@@ -2,6 +2,7 @@ package tn.iit.stages.service;
 
 import tn.iit.stages.entity.Enseignant;
 import tn.iit.stages.repository.EnseignantRepository;
+import tn.iit.stages.repository.CompteRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -12,9 +13,14 @@ import jakarta.persistence.EntityNotFoundException;
 public class EnseignantService {
 
     private final EnseignantRepository enseignantRepository;
+    private final CompteRepository compteRepository;
+    private final CompteService compteService;
 
-    public EnseignantService(EnseignantRepository enseignantRepository) {
+    public EnseignantService(EnseignantRepository enseignantRepository, CompteRepository compteRepository,
+            CompteService compteService) {
         this.enseignantRepository = enseignantRepository;
+        this.compteRepository = compteRepository;
+        this.compteService = compteService;
     }
 
     public List<Enseignant> lister() {
@@ -37,6 +43,12 @@ public class EnseignantService {
         return enseignantRepository.save(enseignant);
     }
 
+    public Enseignant creerAvecCompte(Enseignant enseignant, String motDePasse) {
+        Enseignant cree = creer(enseignant);
+        compteService.creerPourEnseignant(cree, motDePasse);
+        return cree;
+    }
+
     public Enseignant modifier(Long id, String nom, String email) {
         Enseignant enseignant = trouver(id);
         if (enseignantRepository.existsByEmailAndIdNot(email, id)) {
@@ -44,10 +56,13 @@ public class EnseignantService {
         }
         enseignant.setNom(nom);
         enseignant.setEmail(email);
+        compteRepository.findByEnseignantId(id).ifPresent(compte -> compte.setEmail(email.trim().toLowerCase()));
         return enseignantRepository.save(enseignant);
     }
 
     public void supprimer(Long id) {
-        enseignantRepository.delete(trouver(id));
+        Enseignant enseignant = trouver(id);
+        compteRepository.findByEnseignantId(id).ifPresent(compteRepository::delete);
+        enseignantRepository.delete(enseignant);
     }
 }
