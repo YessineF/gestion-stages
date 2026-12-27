@@ -30,6 +30,23 @@ public class EnseignantService {
         return enseignantRepository.save(enseignant);
     }
 
+    public Enseignant creer(Enseignant enseignant) {
+        if (enseignantRepository.existsByEmail(enseignant.getEmail())) {
+            throw new IllegalStateException("Cette adresse e-mail est déjà utilisée");
+        }
+        return enseignantRepository.save(enseignant);
+    }
+
+    public Enseignant modifier(Long id, String nom, String email) {
+        Enseignant enseignant = trouver(id);
+        if (enseignantRepository.existsByEmailAndIdNot(email, id)) {
+            throw new IllegalStateException("Cette adresse e-mail est déjà utilisée");
+        }
+        enseignant.setNom(nom);
+        enseignant.setEmail(email);
+        return enseignantRepository.save(enseignant);
+    }
+
     public void supprimer(Long id) {
         enseignantRepository.delete(trouver(id));
     }

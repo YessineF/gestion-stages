@@ -33,6 +33,11 @@ public class ReunionService {
         return reunionRepository.save(reunion);
     }
 
+    public Reunion trouver(Long id) {
+        return reunionRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Réunion introuvable : " + id));
+    }
+
     public void modifier(Long stageId, Long reunionId, LocalDate date, String compteRendu) {
         if (compteRendu.isBlank()) {
             throw new IllegalArgumentException("Le compte rendu est obligatoire");

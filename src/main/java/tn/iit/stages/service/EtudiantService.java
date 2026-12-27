@@ -34,6 +34,24 @@ public class EtudiantService {
         return etudiantRepository.save(etudiant);
     }
 
+    public Etudiant modifier(Long id, String nom, String email, String classe) {
+        Etudiant etudiant = trouver(id);
+        if (etudiantRepository.existsByEmailAndIdNot(email, id)) {
+            throw new IllegalStateException("Cette adresse e-mail est déjà utilisée");
+        }
+        etudiant.setNom(nom);
+        etudiant.setEmail(email);
+        etudiant.setClasse(classe);
+        return etudiantRepository.save(etudiant);
+    }
+
+    public Etudiant creer(Etudiant etudiant) {
+        if (etudiantRepository.existsByEmail(etudiant.getEmail())) {
+            throw new IllegalStateException("Cette adresse e-mail est déjà utilisée");
+        }
+        return etudiantRepository.save(etudiant);
+    }
+
     public void supprimer(Long id) {
         etudiantRepository.delete(trouver(id));
     }
